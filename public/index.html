@@ -18,7 +18,7 @@
     </div>
     <div class="search">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4a6.5 6.5 0 0 1 5.18 10.43l4.45 4.44-1.42 1.42-4.44-4.45A6.5 6.5 0 1 1 10.5 4Zm0 2a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9Z"/></svg>
-      <input id="search" type="search" placeholder="Search plugins, authors, features…" autocomplete="off">
+      <input id="search" type="search" placeholder="Search plugins, authors, features… (typos are fine)" autocomplete="off">
     </div>
     <div class="top-actions">
       <button id="refresh" class="icon-btn" title="Refresh catalogue" aria-label="Refresh catalogue">
@@ -67,7 +67,7 @@
 
     <main class="main">
       <section id="view-browse">
-        <div id="result-line" class="result-line"></div>
+        <div id="result-line" class="result-line"><span id="result-count"></span> <button id="show-hidden" class="link-btn" hidden></button></div>
         <div id="grid" class="grid" aria-live="polite"></div>
       </section>
       <section id="view-installed" hidden>

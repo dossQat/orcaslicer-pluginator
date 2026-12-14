@@ -1,5 +1,7 @@
 // Pluginator UI. All registry text is untrusted (it comes from community YAML and GitHub), so it
 // only ever reaches the DOM through esc() or textContent.
+import { parseQuery, searchPlugins } from './search.js';
+
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -93,22 +95,28 @@ function catName(id) {
   return state.catalog?.categories.find((c) => c.id === id)?.name || id;
 }
 
+function passesFilters(p) {
+  if (state.onlyInstallable && !INSTALLABLE.has(p.installation?.method)) return false;
+  if (state.hideArchived && (p.status === 'deprecated' || p.status === 'archived' || p.archived)) return false;
+  if (state.cats.size && !p.categories.some((c) => state.cats.has(c))) return false;
+  return true;
+}
+
+// The plugins to show, plus how many more match the search but are hidden by the sidebar filters.
 function filtered() {
-  const q = state.search.trim().toLowerCase();
-  const terms = q ? q.split(/\s+/) : [];
-  let list = state.catalog.plugins.filter((p) => {
-    if (state.onlyInstallable && !INSTALLABLE.has(p.installation?.method)) return false;
-    if (state.hideArchived && (p.status === 'deprecated' || p.status === 'archived' || p.archived)) return false;
-    if (state.cats.size && !p.categories.some((c) => state.cats.has(c))) return false;
-    if (!terms.length) return true;
-    const hay = `${p.name} ${p.summary} ${p.description} ${p.owner} ${p.repo} ${p.categories.map(catName).join(' ')}`.toLowerCase();
-    return terms.every((t) => hay.includes(t));
-  });
   const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true });
-  if (state.sort === 'name') list.sort(byName);
-  else if (state.sort === 'updated') list.sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)) || byName(a, b));
-  else list.sort((a, b) => (b.stars ?? -1) - (a.stars ?? -1) || byName(a, b));
-  return list;
+  const order = state.sort === 'name' ? byName
+    : state.sort === 'updated' ? (a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)) || byName(a, b)
+    : (a, b) => (b.stars ?? -1) - (a.stars ?? -1) || byName(a, b);
+
+  const shown = [], filteredOut = [];
+  for (const p of state.catalog.plugins) (passesFilters(p) ? shown : filteredOut).push(p);
+
+  const searching = parseQuery(state.search).length > 0;
+  if (!searching) return { list: shown.sort(order), hidden: 0, searching };
+  // Best match first; the chosen sort only breaks ties.
+  const hits = searchPlugins(shown, state.search, catName).sort((a, b) => b.score - a.score || order(a.plugin, b.plugin));
+  return { list: hits.map((h) => h.plugin), hidden: searchPlugins(filteredOut, state.search, catName).length, searching };
 }
 
 function renderCategories() {
@@ -134,8 +142,10 @@ function badges(p) {
 function render() {
   if (!state.catalog) return;
   $('#count-all').textContent = state.catalog.plugins.length;
-  const list = filtered();
-  $('#result-line').textContent = `${list.length} plugin${list.length === 1 ? '' : 's'}${list.length !== state.catalog.plugins.length ? ` of ${state.catalog.plugins.length}` : ''}`;
+  const { list, hidden, searching } = filtered();
+  $('#result-count').textContent = `${list.length} plugin${list.length === 1 ? '' : 's'}${list.length !== state.catalog.plugins.length ? ` of ${state.catalog.plugins.length}` : ''}${searching && list.length > 1 ? ', best match first' : ''}`;
+  $('#show-hidden').hidden = !hidden;
+  $('#show-hidden').textContent = `Show ${hidden} more hidden by filters`;
   $('#grid').innerHTML = list.length ? list.map((p) => `
     <button class="card" data-id="${esc(p.id)}">
       <div class="card-head">
@@ -380,6 +390,12 @@ function wire() {
     renderCategories(); render();
   });
   $('#clear-cats').addEventListener('click', () => { state.cats.clear(); renderCategories(); render(); });
+  // Drops the sidebar filters for this visit only; the saved preference stays as it was.
+  $('#show-hidden').addEventListener('click', () => {
+    state.onlyInstallable = false; state.hideArchived = false; state.cats.clear();
+    $('#only-installable').checked = false; $('#hide-archived').checked = false;
+    renderCategories(); render();
+  });
   $('#grid').addEventListener('click', (e) => { const c = e.target.closest('.card'); if (c) openDrawer(c.dataset.id); });
   $$('.tab').forEach((t) => t.addEventListener('click', () => setView(t.dataset.view)));
   $('#refresh').addEventListener('click', async () => { await Promise.all([loadStatus(), loadInstalled()]); await loadCatalog(true); if (state.view === 'installed') renderInstalled(); });
