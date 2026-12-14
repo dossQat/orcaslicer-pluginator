@@ -8,7 +8,8 @@
   "bin": { "pluginator": "server.js" },
   "scripts": {
     "start": "node server.js",
-    "start:nobrowser": "node server.js --no-open"
+    "start:nobrowser": "node server.js --no-open",
+    "test": "node --test test/*.test.js"
   },
   "engines": { "node": ">=18" },
   "dependencies": {

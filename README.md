@@ -8,6 +8,12 @@ Pluginator.cmd            (double-click, or: npm install && npm start)
 
 It opens in its own window. Browse or search the catalogue, open a plugin, and press **Install into OrcaSlicer**. Restart OrcaSlicer, then turn on or configure the plugin in its Plugins dialog.
 
+## Search
+
+The search box is fuzzy and ranks its results, best match first. Every word you type has to match something, but it does not have to be spelled or spaced the way the catalogue has it: `suport fin` finds Support Fins, `orca slicer mcp` finds OrcaSlicer MCP, and `ffconv` finds FF-3MF Converter. A match in a plugin's name counts for more than one in its summary or description. When matching plugins are hidden by the sidebar filters, a link next to the result count shows them.
+
+The matching lives in [`public/search.js`](public/search.js) and has no dependencies. `npm test` runs its tests.
+
 ## Platform support
 
 The current version only supports **Windows**. The code already has macOS and Linux defaults for the data folder, process detection and build filtering, but they are untested, and the launcher is a Windows `.cmd` script. Contributions for other platforms are welcome: open an issue or a pull request.
